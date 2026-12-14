@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moth Night</title>
+<meta name="claude:search" content="Moth Night is a small arcade game. You steer a glowing moth through a dark garden, collect fireflies and dodge drifting wasps. It plays with mouse, touch or arrow keys, keeps a best score, and looks like a dusky teal night scene. Similar to a simple dodge-and-collect game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0d2230;--ink:#f3ead2;--glow:#ffc857;--wasp:#ff6b57;--mute:#7fa3ad;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;touch-action:none;user-select:none}
+canvas{width:min(96vw,calc((100dvh - 90px) * 2 / 3));aspect-ratio:2/3;border-radius:14px;background:#0a1b26;cursor:none}
+p{margin:0;font-size:14px;color:var(--mute);text-align:center}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<p>Drag, move the mouse, or use the arrow keys. Catch fireflies, dodge wasps.</p>
+<script>
+(function(){
+var W=360,H=540,cv=document.getElementById('c'),ctx=cv.getContext('2d'),dpr=Math.min(window.devicePixelRatio||1,2);
+cv.width=W*dpr;cv.height=H*dpr;ctx.scale(dpr,dpr);
+var st='ready',score=0,lives=3,best=0,t=0,ents=[],parts=[],px=W/2,py=420,tx=px,ty=py,keys={},spawn=0,flash=0,overAt=0,last=0;
+var stars=[];for(var i=0;i<40;i++)stars.push({x:Math.random()*W,y:Math.random()*H,s:Math.random()*1.5+.4});
+try{best=+localStorage.getItem('moth-best')||0}catch(e){}
+function reset(){score=0;lives=3;ents=[];parts=[];px=tx=W/2;py=ty=420;spawn=0;flash=0;st='play'}
+function burst(x,y,c){for(var i=0;i<10;i++){var a=Math.random()*6.28,s=30+Math.random()*60;parts.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.6,c:c})}}
+function update(dt){
+ t+=dt;
+ for(var i=0;i<stars.length;i++){var s=stars[i];s.y+=s.s*8*dt;if(s.y>H)s.y=0}
+ if(st!=='play')return;
+ var sp=280*dt;
+ if(keys.ArrowLeft||keys.a)tx-=sp;if(keys.ArrowRight||keys.d)tx+=sp;
+ if(keys.ArrowUp||keys.w)ty-=sp;if(keys.ArrowDown||keys.s)ty+=sp;
+ tx=Math.max(16,Math.min(W-16,tx));ty=Math.max(60,Math.min(H-20,ty));
+ px+=(tx-px)*Math.min(1,dt*10);py+=(ty-py)*Math.min(1,dt*10);
+ spawn-=dt;
+ if(spawn<=0){
+  spawn=Math.max(.28,.8-score*.012);
+  var f=Math.random()<.58,x=24+Math.random()*(W-48);
+  ents.push(f?{k:'f',x:x,y:-10,bx:x,vy:55+score*1.2,r:7,ph:Math.random()*6,amp:14}:{k:'w',x:x,y:-14,bx:x,vy:85+score*1.8,r:10,ph:Math.random()*6,amp:30+Math.random()*30});
+ }
+ for(var j=ents.length-1;j>=0;j--){
+  var e=ents[j];e.y+=e.vy*dt;e.x=e.bx+Math.sin(e.ph+t*(e.k==='w'?3:2))*e.amp;
+  var dx=e.x-px,dy=e.y-py;
+  if(dx*dx+dy*dy<(e.r+9)*(e.r+9)){
+   if(e.k==='f'){score++;burst(e.x,e.y,'#ffc857')}
+   else{lives--;flash=1;burst(e.x,e.y,'#ff6b57');if(lives<=0){st='over';overAt=performance.now();if(score>best){best=score;try{localStorage.setItem('moth-best',best)}catch(e2){}}}}
+   ents.splice(j,1);continue;
+  }
+  if(e.y>H+20)ents.splice(j,1);
+ }
+ flash=Math.max(0,flash-dt*2.5);
+}
+for(var k=0;k<0;k++);
+function glow(x,y,r,c){var g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,'rgba(255,200,87,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,6.28);ctx.fill()}
+function draw(dt){
+ ctx.clearRect(0,0,W,H);
+ var bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#0a1b26');bg.addColorStop(1,'#123343');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='rgba(243,234,210,.5)';for(var i=0;i<stars.length;i++)ctx.fillRect(stars[i].x,stars[i].y,stars[i].s,stars[i].s);
+ for(var j=0;j<ents.length;j++){var e=ents[j];
+  if(e.k==='f'){glow(e.x,e.y,22,'rgba(255,200,87,.55)');ctx.fillStyle='#ffe29a';ctx.beginPath();ctx.arc(e.x,e.y,4,0,6.28);ctx.fill()}
+  else{ctx.fillStyle='#ff6b57';ctx.beginPath();ctx.ellipse(e.x,e.y,8,11,0,0,6.28);ctx.fill();ctx.fillStyle='#0a1b26';for(var b=-1;b<=1;b++)ctx.fillRect(e.x-8,e.y+b*5-1,16,2);
+   ctx.fillStyle='rgba(243,234,210,.6)';var w=Math.sin(t*40)*2;ctx.beginPath();ctx.ellipse(e.x-8,e.y-8,5,3+w,-.6,0,6.28);ctx.ellipse(e.x+8,e.y-8,5,3+w,.6,0,6.28);ctx.fill()}
+ }
+ for(var p=parts.length-1;p>=0;p--){var q=parts[p];q.x+=q.vx*dt;q.y+=q.vy*dt;q.l-=dt;if(q.l<=0){parts.splice(p,1);continue}ctx.globalAlpha=q.l/.6;ctx.fillStyle=q.c;ctx.fillRect(q.x,q.y,3,3)}
+ ctx.globalAlpha=1;
+ if(st!=='over'){
+  glow(px,py,38+score*.4,'rgba(255,200,87,'+(.35+Math.min(.3,score*.01))+')');
+  var fl=Math.sin(t*28)*5;ctx.fillStyle=flash>0&&Math.floor(t*20)%2?'#ff6b57':'#f3ead2';
+  ctx.beginPath();ctx.ellipse(px-8,py-2,9,6+fl*.4,-.5,0,6.28);ctx.ellipse(px+8,py-2,9,6+fl*.4,.5,0,6.28);ctx.fill();
+  ctx.fillStyle='#4a3b2a';ctx.beginPath();ctx.ellipse(px,py+2,2.5,8,0,0,6.28);ctx.fill();
+ }
+ ctx.textAlign='left';ctx.fillStyle='#f3ead2';ctx.font='22px Georgia,serif';ctx.fillText(score,16,34);
+ for(var l=0;l<3;l++){ctx.fillStyle=l<lives?'#ffc857':'rgba(127,163,173,.35)';ctx.beginPath();ctx.arc(W-20-l*20,28,6,0,6.28);ctx.fill()}
+ ctx.textAlign='center';
+ if(st==='ready'){ctx.fillStyle='rgba(10,27,38,.7)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#f3ead2';ctx.font='42px Georgia,serif';ctx.fillText('Moth Night',W/2,215);ctx.font='17px Georgia,serif';ctx.fillStyle='#ffc857';ctx.fillText('Catch fireflies. Dodge wasps.',W/2,255);ctx.fillStyle='#7fa3ad';ctx.fillText('Tap or press space to start',W/2,300);if(best)ctx.fillText('Best: '+best,W/2,330)}
+ if(st==='over'){ctx.fillStyle='rgba(10,27,38,.78)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#f3ead2';ctx.font='36px Georgia,serif';ctx.fillText('The lights went out',W/2,215);ctx.font='20px Georgia,serif';ctx.fillStyle='#ffc857';ctx.fillText('You caught '+score+(score===1?' firefly':' fireflies'),W/2,255);ctx.fillStyle='#7fa3ad';ctx.font='17px Georgia,serif';ctx.fillText('Best: '+best,W/2,285);ctx.fillText('Tap or press space to play again',W/2,325)}
+}
+function loop(ts){var dt=Math.min(.05,(ts-last)/1000||0);last=ts;update(dt);draw(dt);requestAnimationFrame(loop)}
+function go(){if(st==='ready'||(st==='over'&&performance.now()-overAt>500))reset()}
+function pos(e){var r=cv.getBoundingClientRect();tx=(e.clientX-r.left)/r.width*W;ty=(e.clientY-r.top)/r.height*H-(e.pointerType==='touch'?40:0)}
+cv.addEventListener('pointerdown',function(e){pos(e);go()});
+cv.addEventListener('pointermove',pos);
+window.addEventListener('keydown',function(e){keys[e.key]=true;if(e.key===' '||e.key==='Enter')go();if(e.key.indexOf('Arrow')===0||e.key===' ')e.preventDefault()});
+window.addEventListener('keyup',function(e){keys[e.key]=false});
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
